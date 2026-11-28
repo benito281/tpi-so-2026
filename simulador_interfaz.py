@@ -48,9 +48,22 @@ class Simulador:
         self.listaParticiones = [Particion(1, self.tamanioMaximo, 0)]
         self.nroParticiones = 1
         self.finalizado = False
+        self.memoria_libre = self.tamanioMaximo
+        self.memoria_ocupada = 0
+        self.fragmentacion_externa = False
+        self.procesos_fe = []
+
+    def calcular_memoria(self) -> None:
+        self.memoria_libre = sum(
+            part.tamanio for part in self.listaParticiones if part.estado == "Libre"
+        )
+        self.memoria_ocupada = sum(
+            part.tamanio for part in self.listaParticiones if part.estado != "Libre"
+        )
 
     def recorrer_lista_particiones_bestFit(self, listaAuxiliar) -> None:
         for proceso in listaAuxiliar[:]:
+            
             if proceso.tiempo_arribo > self.tiempo:
                 continue
 
@@ -173,10 +186,23 @@ class Simulador:
             for proceso in self.listaNuevos
             if proceso.tiempo_arribo == self.tiempo
         ]
+
+        self.procesos_fe = []
+        self.fragmentacion_externa = False
         
         self.recorrer_lista_particiones_bestFit(self.listaListosYSuspendidos)
         self.recorrer_lista_particiones_bestFit(self.listaNuevos)        
         self.asignar_procesos_cpu()
+
+        self.calcular_memoria()
+
+        self.procesos_fe = []
+
+        for proceso in self.listaListosYSuspendidos:
+            if proceso.tamanio <= self.memoria_libre:
+                self.procesos_fe.append(proceso)
+
+        self.fragmentacion_externa = len(self.procesos_fe) > 0
 
         if not (
             self.listaListos
@@ -373,7 +399,13 @@ class InterfazSimulador:
         ttk.Label(
             memoria, text="Azul: ocupada     Gris: libre", font=("Segoe UI", 9)
         ).pack(anchor="w", pady=(5, 0))
-        self.lbl_memoria = ttk.Label(memoria, text="Memoria libre: 450 | Ocupada: 0")
+        
+        
+        self.lbl_memoria = ttk.Label(
+            memoria,
+            text="Memoria libre: 450 KB | Ocupada: 0 KB"
+        )
+
         self.lbl_memoria.pack(anchor="w", pady=(5, 0))
 
         informe = ttk.LabelFrame(contenedor, text="Informe final", padding=8)
@@ -490,17 +522,25 @@ class InterfazSimulador:
             )
         else:
             self.lbl_cpu.config(text="CPU libre")
+        
 
-        memoria_libre = sum(
-            part.tamanio for part in s.listaParticiones if part.estado == "Libre"
+        s.calcular_memoria()
+
+        procesos_fe = ", ".join(
+            f"{p.id} ({p.tamanio} KB)"
+            for p in s.procesos_fe
         )
-        memoria_ocupada = sum(
-            part.tamanio for part in s.listaParticiones if part.estado != "Libre"
-        )
+
+        if not procesos_fe:
+            procesos_fe = "Ninguno"
+
         self.lbl_memoria.config(
-            text=f"Memoria libre: {memoria_libre} KB"
-            f" | Ocupada: {memoria_ocupada} KB"
-            f" | Total: {memoria_libre + memoria_ocupada} KB"
+            text=f"Memoria libre: {s.memoria_libre} KB"
+            f" | Ocupada: {s.memoria_ocupada} KB"
+            f" | Total: {s.memoria_libre + s.memoria_ocupada} KB"
+            f" | Fragmentación externa: {'Sí' if s.fragmentacion_externa else 'No'} |\n"
+            f"Procesos que podrían ingresar por FE: {procesos_fe}"
+    
         )
         self.dibujar_memoria()
 
