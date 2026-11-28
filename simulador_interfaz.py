@@ -11,6 +11,7 @@ class Proceso:
     def __init__(self, id, tiempo_arribo, tiempo_irrupcion, tamanio):
         self.id = id
         self.tiempo_arribo = tiempo_arribo
+        self.tiempo_arribo_listos = None
         self.tiempo_irrupcion = tiempo_irrupcion
         self.tiempo_restante = tiempo_irrupcion
         self.tamanio = tamanio
@@ -87,6 +88,10 @@ class Simulador:
                     self.listaParticiones.insert(indice + 1, nueva_particion)
 
                 mejor_particion.tamanio = proceso.tamanio
+
+                if proceso.tiempo_arribo_listos is None:
+                    proceso.tiempo_arribo_listos = self.tiempo
+
                 self.listaListos.append(proceso)
                 self.ordenar_lista_listos()
                 listaAuxiliar.remove(proceso)
@@ -151,7 +156,7 @@ class Simulador:
             if proceso.tiempo_restante <= 0:
                 proceso.tiempo_finalizacion = self.tiempo + 1
                 proceso.tiempo_retorno = (
-                    proceso.tiempo_finalizacion - proceso.tiempo_arribo
+                    proceso.tiempo_finalizacion - proceso.tiempo_arribo_listos
                 )
                 proceso.tiempo_espera = (
                     proceso.tiempo_retorno - proceso.tiempo_irrupcion
@@ -379,7 +384,7 @@ class InterfazSimulador:
         )
         titulos_inf = {
             "proceso": "Proceso",
-            "arribo": "Arribo",
+            "arribo": "TA Listos",
             "finalizacion": "Finalización",
             "retorno": "Retorno",
             "espera": "Espera",
@@ -609,7 +614,7 @@ class InterfazSimulador:
                 "end",
                 values=(
                     p.id,
-                    p.tiempo_arribo,
+                    p.tiempo_arribo_listos,
                     p.tiempo_finalizacion,
                     p.tiempo_retorno,
                     p.tiempo_espera,
